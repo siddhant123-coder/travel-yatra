@@ -10,6 +10,7 @@ import ItinerarySection from '../components/ItinerarySection';
 import BookingsSection from '../components/BookingsSection';
 import FinalCTASection from '../components/FinalCTASection';
 import Footer from '../components/Footer';
+;
 
 export default function Home() {
   return (

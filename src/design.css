@@ -814,3 +814,11 @@ html {
 .pay-chip-btn:hover {
   background: #ebd4a2;
 }
+
+.feature-link{display:block;cursor:pointer;color:inherit;text-decoration:none}
+.feature-link:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.feature-cta{position:absolute;left:24px;bottom:22px;font-size:11px;font-weight:600;color:var(--gold);opacity:.75;transition:opacity .25s,transform .25s}
+.feature-cta b{display:inline-block;margin-left:6px;transition:transform .25s}
+.feature-link:hover .feature-cta{opacity:1}
+.feature-link:hover .feature-cta b{transform:translateX(5px)}
+.feature-link p{margin-bottom:34px}
