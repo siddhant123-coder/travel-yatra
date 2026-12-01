@@ -8,6 +8,7 @@ import { Resend } from 'resend';
 import nodemailer from 'nodemailer';
 import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'node:url';
+import { runWithDb } from './localDb.js';
 
 const app = express();
 const prisma = new PrismaClient();
@@ -53,27 +54,47 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, service: 'Travel Yatr
 
 app.get('/api/db', async (_req, res) => {
   try {
-    const [users, bookings, tripRequests, cartItems, wishlists] = await Promise.all([
-      prisma.user.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.booking.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.tripRequest.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.cartItem.findMany({ orderBy: { createdAt: 'desc' } }),
-      prisma.wishlistItem.findMany({ orderBy: { createdAt: 'desc' } }),
-    ]);
-    res.json({
-      database: 'Neon PostgreSQL (Permanent Cloud Database)',
-      counts: {
-        users: users.length,
-        bookings: bookings.length,
-        tripRequests: tripRequests.length,
-        cartItems: cartItems.length,
-        wishlists: wishlists.length,
+    const data = await runWithDb(
+      async () => {
+        const [users, bookings, tripRequests, cartItems, wishlists] = await Promise.all([
+          prisma.user.findMany({ orderBy: { createdAt: 'desc' } }),
+          prisma.booking.findMany({ orderBy: { createdAt: 'desc' } }),
+          prisma.tripRequest.findMany({ orderBy: { createdAt: 'desc' } }),
+          prisma.cartItem.findMany(),
+          prisma.wishlistItem.findMany(),
+        ]);
+        return {
+          database: 'Neon PostgreSQL (Permanent Cloud Database)',
+          users,
+          bookings,
+          tripRequests,
+          cartItems,
+          wishlists,
+        };
       },
-      users,
-      bookings,
-      tripRequests,
-      cartItems,
-      wishlists
+      (store) => ({
+        database: 'Local JSON Fallback Store (Neon :5432 unreachable on current network)',
+        users: [...store.users].reverse(),
+        bookings: [...store.bookings].reverse(),
+        tripRequests: [...store.tripRequests].reverse(),
+        cartItems: [...store.cartItems].reverse(),
+        wishlists: [...store.wishlistItems].reverse(),
+      })
+    );
+    res.json({
+      database: data.database,
+      counts: {
+        users: data.users.length,
+        bookings: data.bookings.length,
+        tripRequests: data.tripRequests.length,
+        cartItems: data.cartItems.length,
+        wishlists: data.wishlists.length,
+      },
+      users: data.users,
+      bookings: data.bookings,
+      tripRequests: data.tripRequests,
+      cartItems: data.cartItems,
+      wishlists: data.wishlists,
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -103,36 +124,61 @@ app.post('/api/auth/google', async (req, res) => {
     if (!payload?.sub || !payload.email) {
       return res.status(401).json({ error: 'Google could not verify your email address on this account.' });
     }
-    // Find existing user by Google ID or by email
-    let user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { googleId: payload.sub },
-          { email: payload.email }
-        ]
-      }
-    });
-
-    if (user) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          googleId: payload.sub,
-          email: payload.email,
-          name: payload.name || user.name || payload.email,
-          picture: payload.picture || user.picture || null
+    const user = await runWithDb(
+      async () => {
+        let found = await prisma.user.findFirst({
+          where: {
+            OR: [
+              { googleId: payload.sub },
+              { email: payload.email }
+            ]
+          }
+        });
+        if (found) {
+          return prisma.user.update({
+            where: { id: found.id },
+            data: {
+              googleId: payload.sub,
+              email: payload.email,
+              name: payload.name || found.name || payload.email,
+              picture: payload.picture || found.picture || null
+            }
+          });
         }
-      });
-    } else {
-      user = await prisma.user.create({
-        data: {
+        return prisma.user.create({
+          data: {
+            googleId: payload.sub,
+            email: payload.email,
+            name: payload.name || payload.email,
+            picture: payload.picture || null
+          }
+        });
+      },
+      (store, genId) => {
+        let found = store.users.find(u => u.googleId === payload.sub || u.email === payload.email);
+        const now = new Date().toISOString();
+        if (found) {
+          found.googleId = payload.sub;
+          found.email = payload.email;
+          found.name = payload.name || found.name || payload.email;
+          found.picture = payload.picture || found.picture || null;
+          found.updatedAt = now;
+          return found;
+        }
+        const created = {
+          id: genId('usr'),
           googleId: payload.sub,
           email: payload.email,
           name: payload.name || payload.email,
-          picture: payload.picture || null
-        }
-      });
-    }
+          picture: payload.picture || null,
+          phone: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        store.users.push(created);
+        return created;
+      }
+    );
     const token = jwt.sign({}, jwtSecret, { subject: user.id, expiresIn: '7d' });
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true, secure: process.env.NODE_ENV === 'production',
@@ -151,25 +197,38 @@ app.post('/api/auth/dev-login', async (req, res) => {
     const email = req.body?.email?.trim() || 'siddhantsrivastava2005@gmail.com';
     const name = req.body?.name?.trim() || 'Siddhant Srivastava';
     const googleId = `dev_${email}`;
-    let user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { googleId },
-          { email }
-        ]
+    const user = await runWithDb(
+      async () => {
+        let found = await prisma.user.findFirst({
+          where: { OR: [{ googleId }, { email }] }
+        });
+        if (found) {
+          return prisma.user.update({ where: { id: found.id }, data: { name } });
+        }
+        return prisma.user.create({ data: { googleId, email, name, picture: null } });
+      },
+      (store, genId) => {
+        let found = store.users.find(u => u.googleId === googleId || u.email === email);
+        const now = new Date().toISOString();
+        if (found) {
+          found.name = name;
+          found.updatedAt = now;
+          return found;
+        }
+        const created = {
+          id: genId('usr'),
+          googleId,
+          email,
+          name,
+          picture: null,
+          phone: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+        store.users.push(created);
+        return created;
       }
-    });
-
-    if (user) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: { name }
-      });
-    } else {
-      user = await prisma.user.create({
-        data: { googleId, email, name, picture: null }
-      });
-    }
+    );
     const token = jwt.sign({}, process.env.JWT_SECRET, { subject: user.id, expiresIn: '7d' });
     res.cookie(COOKIE_NAME, token, {
       httpOnly: true, secure: process.env.NODE_ENV === 'production',
@@ -184,7 +243,10 @@ app.post('/api/auth/dev-login', async (req, res) => {
 });
 
 app.get('/api/auth/me', auth, async (req, res) => {
-  const user = await prisma.user.findUnique({ where: { id: req.userId } });
+  const user = await runWithDb(
+    () => prisma.user.findUnique({ where: { id: req.userId } }),
+    (store) => store.users.find(u => u.id === req.userId) || null
+  );
   if (!user) return res.status(401).json({ error: 'Account not found.' });
   res.json({ user: safeUser(user) });
 });
@@ -197,24 +259,47 @@ app.post('/api/auth/logout', (_req, res) => {
 app.patch('/api/profile', auth, async (req, res) => {
   const { name, phone } = req.body || {};
   if (typeof name !== 'string' || name.trim().length < 2) return res.status(400).json({ error: 'Enter a valid name.' });
-  const user = await prisma.user.update({ where: { id: req.userId }, data: { name: name.trim(), phone: String(phone || '').trim() } });
+  const user = await runWithDb(
+    () => prisma.user.update({ where: { id: req.userId }, data: { name: name.trim(), phone: String(phone || '').trim() } }),
+    (store) => {
+      const found = store.users.find(u => u.id === req.userId);
+      if (!found) throw new Error('Account not found.');
+      found.name = name.trim();
+      found.phone = String(phone || '').trim();
+      found.updatedAt = new Date().toISOString();
+      return found;
+    }
+  );
   res.json({ user: safeUser(user) });
 });
 
 app.get('/api/travel-data', auth, async (req, res) => {
-  const [user, wishlist, cart, bookings, tripRequests] = await Promise.all([
-    prisma.user.findUnique({ where: { id: req.userId } }),
-    prisma.wishlistItem.findMany({ where: { userId: req.userId } }),
-    prisma.cartItem.findMany({ where: { userId: req.userId } }),
-    prisma.booking.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } }),
-    prisma.tripRequest.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } })
-  ]);
+  const data = await runWithDb(
+    async () => {
+      const [user, wishlist, cart, bookings, tripRequests] = await Promise.all([
+        prisma.user.findUnique({ where: { id: req.userId } }),
+        prisma.wishlistItem.findMany({ where: { userId: req.userId } }),
+        prisma.cartItem.findMany({ where: { userId: req.userId } }),
+        prisma.booking.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } }),
+        prisma.tripRequest.findMany({ where: { userId: req.userId }, orderBy: { createdAt: 'desc' } })
+      ]);
+      return { user, wishlist, cart, bookings, tripRequests };
+    },
+    (store) => ({
+      user: store.users.find(u => u.id === req.userId) || { id: req.userId, name: '', email: '', phone: '', picture: '' },
+      wishlist: store.wishlistItems.filter(x => x.userId === req.userId),
+      cart: store.cartItems.filter(x => x.userId === req.userId),
+      bookings: store.bookings.filter(x => x.userId === req.userId).reverse(),
+      tripRequests: store.tripRequests.filter(x => x.userId === req.userId).reverse(),
+    })
+  );
+  if (!data.user) return res.status(401).json({ error: 'Account not found.' });
   res.json({
-    profile: safeUser(user),
-    wishlist: wishlist.map(x => x.data),
-    cart: cart.map(x => ({ ...x.data, quantity: x.quantity })),
-    bookings,
-    tripRequests
+    profile: safeUser(data.user),
+    wishlist: data.wishlist.map(x => x.data),
+    cart: data.cart.map(x => ({ ...x.data, quantity: x.quantity })),
+    bookings: data.bookings,
+    tripRequests: data.tripRequests
   });
 });
 
@@ -222,14 +307,25 @@ app.put('/api/wishlist/:packageId', auth, async (req, res) => {
   const packageId = String(req.params.packageId);
   const item = req.body?.item;
   if (!item || typeof item !== 'object') return res.status(400).json({ error: 'Package data is required.' });
-  await prisma.wishlistItem.upsert({
-    where: { userId_packageId: { userId: req.userId, packageId } },
-    update: { data: item }, create: { userId: req.userId, packageId, data: item }
-  });
+  await runWithDb(
+    () => prisma.wishlistItem.upsert({
+      where: { userId_packageId: { userId: req.userId, packageId } },
+      update: { data: item }, create: { userId: req.userId, packageId, data: item }
+    }),
+    (store, genId) => {
+      const existing = store.wishlistItems.find(x => x.userId === req.userId && x.packageId === packageId);
+      if (existing) existing.data = item;
+      else store.wishlistItems.push({ id: genId('wsh'), userId: req.userId, packageId, data: item, createdAt: new Date().toISOString() });
+    }
+  );
   res.json({ ok: true });
 });
 app.delete('/api/wishlist/:packageId', auth, async (req, res) => {
-  await prisma.wishlistItem.deleteMany({ where: { userId: req.userId, packageId: String(req.params.packageId) } });
+  const packageId = String(req.params.packageId);
+  await runWithDb(
+    () => prisma.wishlistItem.deleteMany({ where: { userId: req.userId, packageId } }),
+    (store) => { store.wishlistItems = store.wishlistItems.filter(x => !(x.userId === req.userId && x.packageId === packageId)); }
+  );
   res.json({ ok: true });
 });
 
@@ -238,30 +334,69 @@ app.put('/api/cart/:packageId', auth, async (req, res) => {
   const item = req.body?.item;
   const quantity = Math.max(1, Math.min(20, Number(req.body?.quantity) || 1));
   if (!item || typeof item !== 'object') return res.status(400).json({ error: 'Package data is required.' });
-  await prisma.cartItem.upsert({
-    where: { userId_packageId: { userId: req.userId, packageId } },
-    update: { quantity, data: item }, create: { userId: req.userId, packageId, quantity, data: item }
-  });
+  await runWithDb(
+    () => prisma.cartItem.upsert({
+      where: { userId_packageId: { userId: req.userId, packageId } },
+      update: { quantity, data: item }, create: { userId: req.userId, packageId, quantity, data: item }
+    }),
+    (store, genId) => {
+      const existing = store.cartItems.find(x => x.userId === req.userId && x.packageId === packageId);
+      if (existing) { existing.quantity = quantity; existing.data = item; }
+      else store.cartItems.push({ id: genId('crt'), userId: req.userId, packageId, quantity, data: item, createdAt: new Date().toISOString() });
+    }
+  );
   res.json({ ok: true });
 });
 app.delete('/api/cart/:packageId', auth, async (req, res) => {
-  await prisma.cartItem.deleteMany({ where: { userId: req.userId, packageId: String(req.params.packageId) } });
+  const packageId = String(req.params.packageId);
+  await runWithDb(
+    () => prisma.cartItem.deleteMany({ where: { userId: req.userId, packageId } }),
+    (store) => { store.cartItems = store.cartItems.filter(x => !(x.userId === req.userId && x.packageId === packageId)); }
+  );
   res.json({ ok: true });
 });
 
 app.post('/api/bookings', auth, async (req, res) => {
   const { packageId, title, country, price, travellers = 1 } = req.body || {};
   if (!packageId || !title || !Number.isFinite(Number(price))) return res.status(400).json({ error: 'Valid package details are required.' });
-  const booking = await prisma.booking.create({ data: {
-    userId: req.userId, packageId: String(packageId), title: String(title),
-    country: String(country || ''), price: Math.max(0, Math.round(Number(price))),
-    travellers: Math.max(1, Math.min(20, Number(travellers) || 1))
-  }});
-  await prisma.cartItem.deleteMany({ where: { userId: req.userId, packageId: String(packageId) } });
+  const bookingData = {
+    userId: req.userId,
+    packageId: String(packageId),
+    title: String(title),
+    country: String(country || ''),
+    price: Math.max(0, Math.round(Number(price))),
+    travellers: Math.max(1, Math.min(20, Number(travellers) || 1)),
+  };
+  const booking = await runWithDb(
+    async () => {
+      const created = await prisma.booking.create({ data: bookingData });
+      await prisma.cartItem.deleteMany({ where: { userId: req.userId, packageId: bookingData.packageId } });
+      return created;
+    },
+    (store, genId) => {
+      const created = {
+        id: genId('bkg'),
+        ...bookingData,
+        status: 'Awaiting payment',
+        paymentStatus: 'Not paid',
+        paymentId: null,
+        orderId: null,
+        paidAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      store.bookings.push(created);
+      store.cartItems = store.cartItems.filter(x => !(x.userId === req.userId && x.packageId === bookingData.packageId));
+      return created;
+    }
+  );
   res.status(201).json({ booking });
 });
 app.delete('/api/bookings/:id', auth, async (req, res) => {
-  await prisma.booking.deleteMany({ where: { id: String(req.params.id), userId: req.userId } });
+  const id = String(req.params.id);
+  await runWithDb(
+    () => prisma.booking.deleteMany({ where: { id, userId: req.userId } }),
+    (store) => { store.bookings = store.bookings.filter(x => !(x.id === id && x.userId === req.userId)); }
+  );
   res.json({ ok: true });
 });
 
@@ -271,7 +406,10 @@ app.post('/api/payment/create-order', auth, async (req, res) => {
     const { bookingId } = req.body || {};
     let booking = null;
     if (bookingId) {
-      booking = await prisma.booking.findFirst({ where: { id: String(bookingId), userId: req.userId } });
+      booking = await runWithDb(
+        () => prisma.booking.findFirst({ where: { id: String(bookingId), userId: req.userId } }),
+        (store) => store.bookings.find(b => b.id === String(bookingId) && b.userId === req.userId) || null
+      );
       if (!booking) return res.status(404).json({ error: 'Booking not found.' });
     }
     const orderId = `ORD_${Date.now()}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
@@ -294,54 +432,81 @@ app.post('/api/payment/verify', auth, async (req, res) => {
     const { bookingId, orderId, paymentMethod = 'UPI', paymentId } = req.body || {};
     if (!bookingId) return res.status(400).json({ error: 'Booking ID is required.' });
 
-    const booking = await prisma.booking.findFirst({
-      where: { id: String(bookingId), userId: req.userId },
-      include: { user: true }
-    });
+    const booking = await runWithDb(
+      () => prisma.booking.findFirst({
+        where: { id: String(bookingId), userId: req.userId },
+        include: { user: true }
+      }),
+      (store) => {
+        const b = store.bookings.find(x => x.id === String(bookingId) && x.userId === req.userId);
+        if (!b) return null;
+        return { ...b, user: store.users.find(u => u.id === b.userId) || null };
+      }
+    );
     if (!booking) return res.status(404).json({ error: 'Booking not found.' });
 
     const txnId = paymentId || `TXN_${Date.now().toString(36).toUpperCase()}_${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
     const paidAt = new Date();
+    const resolvedOrderId = String(orderId || `ORD_${Date.now()}`);
 
-    let updatedBooking;
-    try {
-      updatedBooking = await prisma.booking.update({
-        where: { id: booking.id },
-        data: {
-          status: 'Confirmed',
-          paymentStatus: 'Paid',
-          orderId: String(orderId || `ORD_${Date.now()}`),
-          paymentId: txnId,
-          paidAt
+    const updatedBooking = await runWithDb(
+      async () => {
+        try {
+          return await prisma.booking.update({
+            where: { id: booking.id },
+            data: {
+              status: 'Confirmed',
+              paymentStatus: 'Paid',
+              orderId: resolvedOrderId,
+              paymentId: txnId,
+              paidAt
+            }
+          });
+        } catch {
+          const fallbackUpdated = await prisma.booking.update({
+            where: { id: booking.id },
+            data: {
+              status: 'Confirmed',
+              paymentStatus: 'Paid'
+            }
+          });
+          fallbackUpdated.paymentId = txnId;
+          fallbackUpdated.orderId = resolvedOrderId;
+          fallbackUpdated.paidAt = paidAt;
+          return fallbackUpdated;
         }
-      });
-    } catch {
-      updatedBooking = await prisma.booking.update({
-        where: { id: booking.id },
-        data: {
-          status: 'Confirmed',
-          paymentStatus: 'Paid'
+      },
+      (store) => {
+        const b = store.bookings.find(x => x.id === booking.id);
+        if (b) {
+          b.status = 'Confirmed';
+          b.paymentStatus = 'Paid';
+          b.orderId = resolvedOrderId;
+          b.paymentId = txnId;
+          b.paidAt = paidAt.toISOString();
         }
-      });
-      updatedBooking.paymentId = txnId;
-      updatedBooking.orderId = String(orderId || `ORD_${Date.now()}`);
-      updatedBooking.paidAt = paidAt;
-    }
+        return b;
+      }
+    );
 
     // Send confirmation email
     const totalAmount = booking.price * booking.travellers;
     const recipientEmail = booking.user?.email || process.env.TRIP_NOTIFICATION_TO || 'siddhantsrivastava2005@gmail.com';
-    sendPaymentReceiptEmail({
+    const receiptEmailResult = await sendPaymentReceiptEmail({
       booking: updatedBooking,
       txnId,
       amount: totalAmount,
       customerEmail: recipientEmail,
       customerName: booking.user?.name || 'Valued Traveller',
       paymentMethod
-    }).catch(err => console.error('Failed to send receipt email:', err));
+    });
+    if (!receiptEmailResult?.sent) {
+      console.error('Failed to send receipt email:', receiptEmailResult?.error || receiptEmailResult?.reason);
+    }
 
     res.json({
       success: true,
+      emailSent: Boolean(receiptEmailResult?.sent),
       booking: updatedBooking,
       receipt: {
         transactionId: txnId,
@@ -350,13 +515,93 @@ app.post('/api/payment/verify', auth, async (req, res) => {
         paidAt: paidAt.toISOString(),
         paymentMethod
       },
-      message: 'Payment received! Your booking is confirmed and receipt has been sent.'
+      message: receiptEmailResult?.sent
+        ? 'Payment received! Your booking is confirmed and receipt has been sent.'
+        : 'Payment received & booking confirmed (email delivery blocked by network/SMTP).'
     });
   } catch (error) {
     console.error('Payment verify error:', error);
     res.status(500).json({ error: 'Payment processing failed.' });
   }
 });
+
+async function deliverEmail({ to, replyTo, subject, html, tag = 'Email' }) {
+  const errors = [];
+  const toHeader = Array.isArray(to) ? to : [to];
+
+  // 1. Try Gmail / custom SMTP (try configured port/465 first, then 587 STARTTLS)
+  const gmailUser = (process.env.GMAIL_USER || process.env.SMTP_USER || '').trim();
+  const rawPass = (process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '').trim();
+  const gmailPass = rawPass.replace(/\s+/g, '');
+
+  if (gmailUser && gmailPass) {
+    const attempts = process.env.SMTP_HOST
+      ? [{
+          host: process.env.SMTP_HOST,
+          port: Number(process.env.SMTP_PORT || 465),
+          secure: String(process.env.SMTP_PORT || '465') === '465',
+        }]
+      : [
+          { host: 'smtp.gmail.com', port: 465, secure: true },
+          { host: 'smtp.gmail.com', port: 587, secure: false },
+        ];
+
+    for (const cfg of attempts) {
+      try {
+        const transporter = nodemailer.createTransport({
+          ...cfg,
+          connectionTimeout: 4500,
+          greetingTimeout: 4500,
+          socketTimeout: 6000,
+          auth: { user: gmailUser, pass: gmailPass },
+        });
+        await transporter.sendMail({
+          from: `"Travel Yatra" <${gmailUser}>`,
+          to: toHeader,
+          ...(replyTo ? { replyTo } : {}),
+          subject,
+          html,
+        });
+        console.log(`[${tag}] Sent via SMTP (${cfg.host}:${cfg.port}) to ${toHeader.join(', ')}`);
+        return { sent: true, provider: `smtp:${cfg.port}` };
+      } catch (err) {
+        const msg = `${cfg.host}:${cfg.port} -> ${err.code || 'ERR'}: ${err.message}`;
+        console.error(`[${tag}] SMTP failed (${msg})`);
+        errors.push(msg);
+      }
+    }
+  }
+
+  // 2. Fall back to Resend HTTPS API (works even when outbound SMTP ports 465/587 are blocked)
+  if ((process.env.RESEND_API_KEY || '').trim()) {
+    try {
+      const resendClient = new Resend(process.env.RESEND_API_KEY.trim());
+      const result = await resendClient.emails.send({
+        from: process.env.TRIP_NOTIFICATION_FROM || 'Travel Yatra <onboarding@resend.dev>',
+        to: toHeader,
+        ...(replyTo ? { replyTo } : {}),
+        subject,
+        html,
+      });
+      if (result.error) {
+        console.error(`[${tag}] Resend error:`, result.error);
+        errors.push(`resend -> ${result.error.message}`);
+      } else {
+        console.log(`[${tag}] Sent via Resend to ${toHeader.join(', ')}`);
+        return { sent: true, provider: 'resend' };
+      }
+    } catch (err) {
+      console.error(`[${tag}] Resend exception:`, err.message);
+      errors.push(`resend -> ${err.message}`);
+    }
+  }
+
+  if (errors.length === 0) {
+    console.warn(`[${tag}] Email NOT sent: No email credentials configured in server/.env (set GMAIL_APP_PASSWORD or RESEND_API_KEY).`);
+    return { sent: false, reason: 'credentials_missing' };
+  }
+  return { sent: false, error: errors.join(' | ') };
+}
 
 async function sendPaymentReceiptEmail({ booking, txnId, amount, customerEmail, customerName, paymentMethod }) {
   const adminEmail = process.env.TRIP_NOTIFICATION_TO || 'siddhantsrivastava2005@gmail.com';
@@ -414,39 +659,7 @@ async function sendPaymentReceiptEmail({ booking, txnId, amount, customerEmail, 
     </div>
   `;
 
-  // Use Gmail SMTP
-  const gmailUser = (process.env.GMAIL_USER || process.env.SMTP_USER || '').trim();
-  const rawPass = (process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '').trim();
-  const gmailPass = rawPass.replace(/\s+/g, '');
-  if (gmailUser && gmailPass) {
-    const transporter = nodemailer.createTransport({
-      service: process.env.SMTP_HOST ? undefined : 'gmail',
-      host: process.env.SMTP_HOST,
-      port: process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 465,
-      secure: process.env.SMTP_PORT ? process.env.SMTP_PORT === '465' : true,
-      auth: { user: gmailUser, pass: gmailPass },
-    });
-    await transporter.sendMail({
-      from: `"Travel Yatra" <${gmailUser}>`,
-      to: toList,
-      subject,
-      html
-    });
-    console.log(`[Payment Email] Receipt sent via Gmail to ${toList.join(', ')}`);
-    return;
-  }
-
-  // Fallback to Resend
-  if (process.env.RESEND_API_KEY) {
-    const resendClient = new Resend(process.env.RESEND_API_KEY);
-    await resendClient.emails.send({
-      from: process.env.TRIP_NOTIFICATION_FROM || 'Travel Yatra <onboarding@resend.dev>',
-      to: toList,
-      subject,
-      html
-    });
-    console.log(`[Payment Email] Receipt sent via Resend to ${toList.join(', ')}`);
-  }
+  return deliverEmail({ to: toList, subject, html, tag: 'Payment Email' });
 }
 
 async function sendNotificationEmail({ requestId, name, email, month, travellers, budget, idea }) {
@@ -454,59 +667,7 @@ async function sendNotificationEmail({ requestId, name, email, month, travellers
   const subject = `New Travel Yatra custom trip request — ${requestId}`;
   const html = `<h2>New custom trip request</h2><p><b>Request ID:</b> ${requestId}</p><p><b>Name:</b> ${escapeHtml(name || 'Not provided')}</p><p><b>Customer email:</b> ${escapeHtml(email)}</p><p><b>Travel month:</b> ${escapeHtml(month || 'Not specified')}</p><p><b>Travellers:</b> ${escapeHtml(travellers)}</p><p><b>Budget:</b> ${escapeHtml(budget)}</p><h3>Trip idea</h3><p>${escapeHtml(idea).replace(/\n/g, '<br>')}</p>`;
 
-  // 1. Try Gmail SMTP (Nodemailer)
-  const gmailUser = (process.env.GMAIL_USER || process.env.SMTP_USER || '').trim();
-  const rawPass = (process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || '').trim();
-  const gmailPass = rawPass.replace(/\s+/g, '');
-  if (gmailUser && gmailPass) {
-    try {
-      const transporter = nodemailer.createTransport({
-        service: process.env.SMTP_HOST ? undefined : 'gmail',
-        host: process.env.SMTP_HOST,
-        port: process.env.SMTP_PORT ? Number(process.env.SMTP_PORT) : 465,
-        secure: process.env.SMTP_PORT ? process.env.SMTP_PORT === '465' : true,
-        auth: { user: gmailUser, pass: gmailPass },
-      });
-      await transporter.sendMail({
-        from: `"Travel Yatra" <${gmailUser}>`,
-        to,
-        replyTo: email.trim(),
-        subject,
-        html,
-      });
-      console.log(`[Email] Notification sent via Gmail to ${to}`);
-      return { sent: true, provider: 'gmail' };
-    } catch (err) {
-      console.error('[Email] Gmail sending failed:', err.message);
-      return { sent: false, error: err.message };
-    }
-  }
-
-  // 2. Try Resend
-  if (process.env.RESEND_API_KEY) {
-    try {
-      const resendClient = new Resend(process.env.RESEND_API_KEY);
-      const result = await resendClient.emails.send({
-        from: process.env.TRIP_NOTIFICATION_FROM || 'Travel Yatra <onboarding@resend.dev>',
-        to: [to],
-        replyTo: email.trim(),
-        subject,
-        html,
-      });
-      if (result.error) {
-        console.error('[Email] Resend error:', result.error);
-        return { sent: false, error: result.error.message };
-      }
-      console.log(`[Email] Notification sent via Resend to ${to}`);
-      return { sent: true, provider: 'resend' };
-    } catch (err) {
-      console.error('[Email] Resend exception:', err.message);
-      return { sent: false, error: err.message };
-    }
-  }
-
-  console.warn('[Email] Email NOT sent: No email credentials configured in server/.env (set GMAIL_APP_PASSWORD or RESEND_API_KEY).');
-  return { sent: false, reason: 'credentials_missing' };
+  return deliverEmail({ to, replyTo: email.trim(), subject, html, tag: 'Email' });
 }
 
 app.post('/api/trip-requests', async (req, res) => {
@@ -517,11 +678,37 @@ app.post('/api/trip-requests', async (req, res) => {
     const token = req.cookies[COOKIE_NAME];
     let userId = null;
     if (token) { try { userId = jwt.verify(token, process.env.JWT_SECRET).sub; } catch {} }
-    const request = await prisma.tripRequest.create({ data: {
-      userId, name: String(name).slice(0, 120), email: email.trim(),
-      idea: idea.trim().slice(0, 5000), month: String(month).slice(0, 100),
-      travellers: String(travellers).slice(0, 50), budget: String(budget).slice(0, 100)
-    }});
+    const reqData = {
+      userId,
+      name: String(name).slice(0, 120),
+      email: email.trim(),
+      idea: idea.trim().slice(0, 5000),
+      month: String(month).slice(0, 100),
+      travellers: String(travellers).slice(0, 50),
+      budget: String(budget).slice(0, 100),
+    };
+    const request = await runWithDb(
+      async () => {
+        try {
+          return await prisma.tripRequest.create({ data: reqData });
+        } catch (err) {
+          if (err?.code === 'P2003' && reqData.userId) {
+            return prisma.tripRequest.create({ data: { ...reqData, userId: null } });
+          }
+          throw err;
+        }
+      },
+      (store, genId) => {
+        const created = {
+          id: genId('req'),
+          ...reqData,
+          status: 'Received',
+          createdAt: new Date().toISOString(),
+        };
+        store.tripRequests.push(created);
+        return created;
+      }
+    );
 
     const emailResult = await sendNotificationEmail({
       requestId: request.id,

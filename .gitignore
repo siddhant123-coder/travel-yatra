@@ -10,6 +10,7 @@ server/.env*
 # Local SQLite databases
 server/prisma/*.db
 server/prisma/*.db-journal
+server/prisma/local-db.json
 
 # Logs & temp
 npm-debug.log*
