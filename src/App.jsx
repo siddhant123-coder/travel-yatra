@@ -1,7 +1,9 @@
-
 import React, { useEffect } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
+import Lenis from 'lenis';
 
+import Loader from './components/Loader';
+import WaterRippleOverlay from './components/WaterRippleOverlay';
 import Home from './pages/Home';
 import Destinations from './pages/Destinations';
 import Packages from './pages/Packages';
@@ -16,7 +18,12 @@ function ScrollToSection() {
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
-    if (pathname !== '/' || !hash) return;
+    if (pathname !== '/') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
+    if (!hash) return;
 
     const id = decodeURIComponent(hash.slice(1));
     let attempts = 0;
@@ -48,8 +55,23 @@ function ScrollToSection() {
 }
 
 export default function App() {
+  useEffect(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || new URLSearchParams(window.location.search).has('p')) return;
+
+    const lenis = new Lenis({
+      lerp: 0.09,
+      smoothWheel: true,
+      autoRaf: true,
+      prevent: (node) => Boolean(node?.closest?.('.account-backdrop, .payment-backdrop')),
+    });
+    return () => lenis.destroy();
+  }, []);
+
   return (
     <>
+      <Loader />
+      <WaterRippleOverlay />
       <ScrollToSection />
 
       <Routes>

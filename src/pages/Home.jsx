@@ -1,5 +1,6 @@
 import React from 'react';
 import Navbar from '../components/Navbar';
+import LusionMotion from '../components/LusionMotion';
 import Hero from '../components/Hero';
 import IntroSection from '../components/IntroSection';
 import FeaturesSection from '../components/FeaturesSection';
@@ -8,12 +9,13 @@ import PackagesSection from '../components/PackagesSection';
 import CustomTripSection from '../components/CustomTripSection';
 import ItinerarySection from '../components/ItinerarySection';
 import BookingsSection from '../components/BookingsSection';
-import FinalCTASection from '../components/FinalCTASection';
+import AstronautSection from '../components/AstronautSection';
 import Footer from '../components/Footer';
 
 export default function Home() {
   return (
     <div className="travel-yatra-app">
+      <LusionMotion />
       <Navbar />
       <main id="top">
         <Hero />
@@ -24,7 +26,7 @@ export default function Home() {
         <CustomTripSection />
         <ItinerarySection />
         <BookingsSection />
-        <FinalCTASection />
+        <AstronautSection />
       </main>
       <Footer />
     </div>

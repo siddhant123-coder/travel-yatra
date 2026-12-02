@@ -1,0 +1,98 @@
+/* =========================================================
+   COMPOSITOR-ONLY REVERSIBLE FLAG UNFURL & WORD-CASCADE TYPOGRAPHY
+   (Zero filter blur, zero layout reflow, GPU transform + opacity only)
+   ========================================================= */
+
+.travel-yatra-app {
+  overflow-x: clip;
+  position: relative;
+}
+
+.lm-ribbon-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.lm-ribbon-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero,
+.intro-band,
+.features,
+.destinations,
+.packages,
+.custom-trip,
+.itinerary,
+.booking-strip,
+.footer {
+  position: relative;
+  z-index: 2;
+}
+
+/* Isolate card paint & layout subtrees */
+.feature-card,
+.destination,
+.ty-place-card,
+.package-card,
+.request-card,
+.itinerary-card,
+.booking-preview {
+  contain: layout paint;
+}
+
+/* Per-word overflow mask (transform + opacity only -> 120Hz compositor fast path) */
+.lm-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding: 0.06em 0.04em 0.14em 0;
+  margin: -0.06em -0.04em -0.14em 0;
+}
+
+.lm-w {
+  display: inline-block;
+  transform-origin: left bottom;
+  transform: translate3d(0, 118%, 0) rotateZ(3.2deg);
+  opacity: 0;
+  transition:
+    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1) var(--lm-w-delay, 0ms),
+    opacity 0.56s ease var(--lm-w-delay, 0ms);
+}
+
+[data-lm-text="revealed"] .lm-w {
+  transform: translate3d(0, 0, 0) rotateZ(0deg);
+  opacity: 1;
+}
+
+[data-lm-block] {
+  opacity: 0;
+  transform: translate3d(0, 24px, 0);
+  transition:
+    opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1) var(--lm-delay, 0ms),
+    transform 0.76s cubic-bezier(0.16, 1, 0.3, 1) var(--lm-delay, 0ms);
+}
+
+[data-lm-block="revealed"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+.lm-flag-ready {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lm-w,
+  [data-lm-block] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

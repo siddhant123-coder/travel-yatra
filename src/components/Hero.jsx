@@ -45,7 +45,7 @@ export default function Hero() {
 
       <div className="hero-art">
         <img
-          src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1800&q=88"
+          src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1400&q=82"
           alt="Dramatic mountain range"
         />
 

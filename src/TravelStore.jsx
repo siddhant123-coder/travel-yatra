@@ -3,9 +3,9 @@ import { apiRequest } from './api';
 
 const TravelContext = createContext(null);
 export const TRAVEL_PACKAGES = [
-  { id: 'himalayan-escape', title: 'Himalayan High Altitude Escape', country: 'India', duration: '6 nights', price: 32900, priceLabel: '₹32,900', category: 'Adventure', rating: '4.9', image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=85' },
-  { id: 'swiss-grand-tour', title: 'Swiss Alpine Panoramic Grand Tour', country: 'Switzerland', duration: '8 nights', price: 112500, priceLabel: '₹1,12,500', category: 'Alpine', rating: '4.8', image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=85' },
-  { id: 'japan-after-dark', title: 'Japan After Dark: Tokyo to Kyoto', country: 'Japan', duration: '7 nights', price: 96400, priceLabel: '₹96,400', category: 'Culture', rating: '4.9', image: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1000&q=85' },
+  { id: 'himalayan-escape', title: 'Himalayan High Altitude Escape', country: 'India', duration: '6 nights', price: 32900, priceLabel: '₹32,900', category: 'Adventure', rating: '4.9', image: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1000&q=80' },
+  { id: 'swiss-grand-tour', title: 'Swiss Alpine Panoramic Grand Tour', country: 'Switzerland', duration: '8 nights', price: 112500, priceLabel: '₹1,12,500', category: 'Alpine', rating: '4.8', image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80' },
+  { id: 'japan-after-dark', title: 'Japan After Dark: Tokyo to Kyoto', country: 'Japan', duration: '7 nights', price: 96400, priceLabel: '₹96,400', category: 'Culture', rating: '4.9', image: 'https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?auto=format&fit=crop&w=1000&q=80' },
 ];
 const read = (key, fallback) => {
   try { const value = localStorage.getItem(`travel-yatra:${key}`); return value ? JSON.parse(value) : fallback; }

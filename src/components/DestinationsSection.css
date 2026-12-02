@@ -1,0 +1,106 @@
+/* Lusion-inspired 2-column destination showcase grid */
+.destinations.ty-places {
+  padding-top: 96px;
+  padding-bottom: 96px;
+}
+
+.ty-place-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 56px 26px;
+}
+
+.ty-place-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.ty-place-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #14171d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.36);
+}
+
+.ty-place-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform: scale(1.001);
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), filter 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.ty-place-card:hover .ty-place-media img {
+  transform: scale(1.045);
+  filter: brightness(1.04);
+}
+
+.ty-place-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 4px 0;
+}
+
+.ty-place-tags {
+  font-family: "DM Sans", "Plus Jakarta Sans", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted, #9298a1);
+}
+
+.ty-place-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ty-place-head h3 {
+  margin: 0;
+  font-family: "DM Sans", "Plus Jakarta Sans", sans-serif;
+  font-size: clamp(24px, 2.2vw, 34px);
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+  color: var(--ink, #f4f1ea);
+  transition: color 0.3s ease;
+}
+
+.ty-place-card:hover .ty-place-head h3 {
+  color: var(--gold, #d9bd83);
+}
+
+.ty-place-sub {
+  font-size: 13.5px;
+  color: var(--muted, #9298a1);
+  white-space: nowrap;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.3s ease;
+}
+
+.ty-place-card:hover .ty-place-sub {
+  transform: translate3d(4px, 0, 0);
+  color: var(--ink, #f4f1ea);
+}
+
+@media (max-width: 820px) {
+  .ty-place-grid {
+    grid-template-columns: 1fr;
+    gap: 40px;
+  }
+
+  .ty-place-media {
+    border-radius: 14px;
+  }
+}

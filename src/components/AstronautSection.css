@@ -1,0 +1,291 @@
+/* Smooth Black-to-Light Lusion Blend -> Live 3D Tablet Box Portal -> Long 3D Tunnel/Ghost/Glass/Robot -> Large Bye Finale */
+
+.ty-blend-bridge {
+  position: relative;
+  height: 220px;
+  width: 100%;
+  background: linear-gradient(
+    180deg,
+    #090a0c 0%,
+    #111520 26%,
+    #28334c 52%,
+    #6a7b9f 75%,
+    #c6d0ea 90%,
+    #eef1fc 100%
+  );
+  pointer-events: none;
+}
+
+.astro-wrap {
+  position: relative;
+  background: #000000;
+}
+
+.astro-stick {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: #000000;
+  color: #ffffff;
+}
+
+/* Light Lusion Studio Card at p = 0..0.11 behind the live tilted tablet portal */
+.ty-light-portal {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #eef1fc;
+  color: #0b0c12;
+  padding: clamp(92px, 12vh, 130px) 0 36px;
+  overflow: hidden;
+  will-change: opacity;
+}
+
+.ty-light-ribbon {
+  position: absolute;
+  right: -6%;
+  top: -8%;
+  width: min(72vw, 960px);
+  height: auto;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.ty-light-inner {
+  position: relative;
+  z-index: 2;
+  width: min(1200px, calc(100% - 72px));
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.ty-light-title {
+  margin: 0 0 clamp(20px, 3.5vh, 42px);
+  font-family: "DM Sans", sans-serif;
+  font-weight: 500;
+  font-size: clamp(34px, 5.4vw, 84px);
+  line-height: 0.97;
+  letter-spacing: -0.04em;
+  color: #0b0c12;
+  will-change: transform, opacity;
+}
+
+.ty-light-grid {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+}
+
+/* Empty sizing box whose exact screen rect hosts .astro-frame at p = 0 */
+.ty-tablet-slot {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  pointer-events: none;
+}
+
+.ty-light-copy {
+  font-family: "DM Sans", sans-serif;
+  font-size: clamp(13px, 1.1vw, 17px);
+  line-height: 1.65;
+  color: #1f232e;
+  max-width: 440px;
+  will-change: transform, opacity;
+}
+
+.ty-light-copy p + p {
+  margin-top: 16px;
+}
+
+/* Live 3D WebGL Frame: morphs smoothly from tilted tablet rectangle -> fullscreen -> cobalt box dip -> large finale */
+.astro-frame {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  will-change: transform, width, height, left, top, border-radius, border-width;
+  transform-origin: 50% 50%;
+  z-index: 3;
+  background: transparent;
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: #13151d;
+  border-width: 0px;
+}
+
+.astro-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100vw;
+  height: 100vh;
+  height: 100svh;
+  transform: translate(-50%, -50%);
+  transform-origin: center center;
+  display: block;
+}
+
+.astro-spread {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 4vh;
+  gap: 0.14em;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform-origin: 50% 48%;
+}
+
+.astro-line {
+  display: flex;
+  justify-content: center;
+  gap: 0.28em;
+  width: auto;
+  font-size: clamp(32px, 5.6vw, 94px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-family: "DM Sans", sans-serif;
+  color: #ffffff;
+  text-shadow: 0 8px 42px rgba(0, 0, 0, 0.85);
+}
+
+.astro-final {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  text-align: center;
+  padding: 0 4vw;
+}
+
+.astro-final h2 {
+  font-family: "DM Sans", sans-serif;
+  font-size: clamp(44px, 8.8vw, 148px);
+  font-weight: 400;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  opacity: 0;
+  margin: 0;
+  text-shadow: 0 4px 50px rgba(0, 0, 0, 0.55);
+}
+
+.astro-final-cta {
+  background: none;
+  border: none;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+  text-decoration-thickness: clamp(3px, 0.4vw, 6px);
+  text-underline-offset: clamp(8px, 1vw, 14px);
+  pointer-events: inherit;
+  transition: color 0.2s ease;
+}
+
+.astro-final-cta:hover {
+  color: #d9bd83;
+}
+
+.astro-kicker {
+  position: absolute;
+  top: 13vh;
+  display: flex;
+  gap: min(16vw, 230px);
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.astro-kicker i {
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 300;
+}
+
+.astro-pill-row {
+  position: absolute;
+  bottom: 4vh;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.astro-pill {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  background: #ffffff;
+  color: #090a0c;
+  border: none;
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.astro-pill.outline {
+  background: rgba(10, 12, 18, 0.72);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(10px);
+}
+
+.astro-space-to-footer {
+  position: relative;
+  height: 120px;
+  background: linear-gradient(180deg, #000000 0%, #090a0c 100%);
+  pointer-events: none;
+}
+
+@media (max-width: 840px) {
+  .ty-blend-bridge {
+    height: 140px;
+  }
+  .ty-light-inner {
+    width: calc(100% - 36px);
+  }
+  .ty-light-grid {
+    grid-template-columns: 1fr;
+  }
+  .astro-line {
+    font-size: 3.6vw;
+  }
+  .astro-kicker {
+    gap: 6vw;
+    font-size: 9px;
+    top: 11vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .astro-frame {
+    transition: none;
+  }
+}

@@ -53,7 +53,7 @@ export default function IntroSection() {
                     <span className="round-arrow">↗</span>
                   </div>
                   <div className="preview-feature">
-                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1200&q=85" alt="Swiss Alps" />
+                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1000&q=80" alt="Swiss Alps" />
                     <div className="feature-overlay">
                       <small>FEATURED JOURNEY · SWITZERLAND</small>
                       <h4>
